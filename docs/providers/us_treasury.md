@@ -2,7 +2,7 @@
 
 Adapter: [backend/app/providers/us_treasury.py](../../backend/app/providers/us_treasury.py). Provider name in the seed file: `us_treasury`.
 
-Facts below were checked on **2026-11-17** against live responses from the Treasury's interest-rate data feed. Re-check when the adapter misbehaves.
+The endpoint and historical availability were checked on **2026-12-03** against live responses from the Treasury's website; the other facts on **2026-11-17**. Re-check when the adapter misbehaves.
 
 ## Supported Data
 
@@ -28,18 +28,22 @@ Symbols are the field names of the XML feed, one per maturity:
 
 ## Endpoint
 
-`GET https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve` with either:
+`GET https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rate-archives/par-yield-curve-rates-YYYY.xml`: one file per calendar year, with no parameters. The current year's file is updated each business day.
 
-| Parameter | Used for |
+| Used for | Requests |
 | --- | --- |
-| `field_tdr_date_value_month=YYYYMM` | Current values: this month and last month, so the last five business days are always covered. 2 requests. |
-| `field_tdr_date_value=YYYY` | History: one request per calendar year, for each maturity asked for. |
+| Current values: the last five business days | The current year's file. While it has fewer than five days, the year before too. 1 or 2 requests. |
+| History | One request per calendar year, for each maturity asked for. |
 
 - The response is an Atom feed of OData entries. Each `m:properties` element has `d:NEW_DATE` (the business day, stored as midnight UTC) and one `d:BC_*` element per maturity, as text.
 - Values are parsed from the text as exact decimals. An element with `m:null="true"` or no text is skipped.
-- A month with no data returns a feed with no entries.
-- A year's feed takes about 20 seconds to arrive, so the seed sets a 60-second timeout.
+- In January, a missing file for the new year (HTTP 404) is read as "nothing published yet". Any other missing file is an error.
+- A year's file is about 350 KB and took under a second on 2026-12-03. The seed's timeout is 60 seconds.
 - The XML is parsed with Python's standard library. It does not resolve external entities, and Python 3.12's expat refuses entity-expansion attacks.
+
+### Change of Address
+
+Until early December 2026 the adapter used the query feed `.../interest-rates/pages/xml?data=daily_treasury_yield_curve`. On 2026-12-03 it answered HTTP 404 after the Treasury's website was rebuilt. The yearly files are the ones the new website's own XML download links use for earlier months. The Treasury's [developer notice](https://home.treasury.gov/developer-notice-xml-changes) still described the old address on that date.
 
 ## Authentication
 
@@ -47,7 +51,7 @@ None.
 
 ## Rate Limits
 
-None published. The seed sets a courtesy limit of 10 requests a minute. Collection needs 2 requests a day.
+None published. The seed sets a courtesy limit of 10 requests a minute. Collection needs 1 request a day, 2 early in January.
 
 ## Data Refresh Limitations
 
@@ -61,19 +65,20 @@ The data are works of the US government and in the public domain. The dashboards
 
 ## Historical Data Availability
 
-From 1990, by calendar year. A 400-day backfill of 11 maturities made 22 requests and took about 7 minutes, because each maturity downloads the year's feed again.
+Only 2024 onwards: on 2026-12-03 the files for 2024, 2025 and 2026 existed, and those for 2023 and earlier answered HTTP 404. A history request that reaches an unpublished year fails. Each maturity downloads a year's file again.
 
 ## Test Fixtures
 
-`backend/tests/fixtures/us_treasury/` holds unmodified feeds recorded on 2026-11-17:
+`backend/tests/fixtures/us_treasury/` holds unmodified feeds, recorded on 2026-11-17 from the former query feed unless noted. The yearly files have the same format:
 
 | Fixture | Response |
 | --- | --- |
 | `yield_curve_202611.xml` | November 2026, 10 business days |
 | `yield_curve_202110.xml` | October 2021, before the 4-month bill existed |
 | `yield_curve_empty.xml` | A month with no data |
+| `yield_curve_202612.xml` | The current-month file of the new website, recorded 2026-12-03 |
 
 ## Sources
 
 - [Daily Treasury Par Yield Curve Rates](https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve)
-- [Interest rate data feeds](https://home.treasury.gov/treasury-daily-interest-rate-xml-feed)
+- [Developer notice on the XML feeds](https://home.treasury.gov/developer-notice-xml-changes)

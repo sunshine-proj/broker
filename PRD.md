@@ -254,6 +254,8 @@ Provider configuration should include:
 
 Credentials are supplied only through environment variables (for example `TWELVE_DATA_API_KEY`). The database stores non-secret provider settings and, at most, the name of the environment variable that holds a credential. Credentials are never stored in the database, logged, or returned by the API.
 
+An operator can check from the command line that each provider's API still delivers data: every kind of import of every enabled provider is requested once, with one sample symbol, and nothing is stored. A provider whose API key is not set is reported as skipped.
+
 ### FR-006: API
 
 Expose normalized financial data through REST APIs.

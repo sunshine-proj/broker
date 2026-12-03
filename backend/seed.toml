@@ -933,10 +933,10 @@ providers = { nyfed = "OBFR" }
 # EFFR is listed with FRED above; the New York Fed is its source.
 
 # --- US Department of the Treasury --------------------------------------------------
-# Daily Treasury Par Yield Curve Rates, from the Treasury's public XML feed. No
+# Daily Treasury Par Yield Curve Rates, from the Treasury's yearly XML files. No
 # key; US government data in the public domain. Symbols are the feed's field
 # names. No rate limit is published; this is a courtesy limit.
-# Checked 2026-11-17. See docs/providers/us_treasury.md.
+# Checked 2026-12-03. See docs/providers/us_treasury.md.
 
 [[providers]]
 name = "us_treasury"
@@ -944,7 +944,7 @@ base_url = "https://home.treasury.gov/resource-center/data-chart-center/interest
 
 [providers.configuration]
 rate_limits = [{ limit = 10, period = "minute" }]
-# A year's feed takes about 20 seconds to arrive (measured 2026-11-17).
+# Generous: a year's file has taken as long as 20 seconds to arrive.
 timeout_seconds = 60
 
 # The 1-month to 30-year maturities shared with FRED are listed with FRED above.
@@ -1176,7 +1176,7 @@ kind = "backfill"
 daily_at = "03:50"
 max_requests = 5
 
-# Each request downloads a year of the curve (about 20 seconds).
+# Each request downloads a year of the curve.
 [[jobs]]
 name = "us_treasury_backfill"
 provider = "us_treasury"

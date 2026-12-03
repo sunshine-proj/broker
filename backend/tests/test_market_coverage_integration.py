@@ -48,9 +48,8 @@ def recorded_apis(request: httpx.Request) -> httpx.Response:
                 return _fixture(f"nyfed/{rate}_last.json")
         return httpx.Response(200, json={"refRates": []})
     if host == "home.treasury.gov":
-        # The recorded month stands in for the current one; other months are empty.
-        month = request.url.params["field_tdr_date_value_month"]
-        if month == f"{datetime.now(UTC):%Y%m}":
+        # The recorded month stands in for the current year's file; others are empty.
+        if path.endswith(f"-{datetime.now(UTC).year}.xml"):
             return _fixture("us_treasury/yield_curve_202611.xml")
         return httpx.Response(200, content=EMPTY_TREASURY_FEED.read_bytes())
     if host == "data-api.ecb.europa.eu":

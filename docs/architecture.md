@@ -294,7 +294,7 @@ Holidays are not modelled: on an exchange holiday, a market-hours job polls and 
 
 Before the seed file is applied, `services/budget.py` adds up the planned use of every enabled job and compares it with each limit of its provider (PRD FR-011). An over-budget configuration is refused with a message naming the provider, the limit and each job's share, and nothing is written. Because the `migrate` service applies the seed, the stack does not start.
 
-- **Credits per run:** each adapter's `planned_credits`. Twelve Data charges per symbol, CoinGecko per batched request plus one for dominance, the ECB per dataflow, Binance by request weight, and the US Treasury two feed requests per run.
+- **Credits per run:** each adapter's `planned_credits`. Twelve Data charges per symbol, CoinGecko per batched request plus one for dominance, the ECB per dataflow, Binance by request weight, and the US Treasury at most two yearly files per run.
 - **Runs per day:** counted on a trading day, both in winter and summer time, taking the larger. A job with a retry counts double.
 - **Periods:** a month counts 31 days. Limits shorter than a day are compared with the average use; bursts within a minute are paced by the rate limiter at run time.
 

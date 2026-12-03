@@ -2,8 +2,9 @@
 
 Provider symbols are the field names of the Treasury's XML feed, one per
 maturity, for example `BC_10YEAR` (10-year) or `BC_3MONTH` (3-month). The feed
-is public, needs no key, and the data are US government works in the public
-domain. API facts this adapter relies on are recorded in docs/providers/us_treasury.md.
+is published as one file per calendar year. It is public, needs no key, and the
+data are US government works in the public domain. API facts this adapter relies
+on are recorded in docs/providers/us_treasury.md.
 
 The feed is XML (an Atom/OData document), read with the standard library's
 parser. It does not resolve external entities, and the Python 3.12 expat
@@ -28,8 +29,7 @@ from app.schemas.normalized import Quote
 
 logger = logging.getLogger(__name__)
 
-_FEED_PATH = "/pages/xml"
-_DATASET = "daily_treasury_yield_curve"
+_YEAR_FILE = "/daily-treasury-rate-archives/par-yield-curve-rates-{year}.xml"
 _SYMBOL = re.compile(r"^BC_\w+$")
 
 # Business days of current values returned per collection. More than one, so
@@ -52,10 +52,6 @@ def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
-def _previous_month(day: date) -> date:
-    return date(day.year - 1, 12, 1) if day.month == 1 else date(day.year, day.month - 1, 1)
-
-
 @register_adapter
 class UsTreasuryProvider(Provider):
     name = "us_treasury"
@@ -74,7 +70,8 @@ class UsTreasuryProvider(Provider):
         symbols: Sequence[str],
         observation_types: Collection[ObservationType] | None = None,
     ) -> int:
-        # The whole curve comes in one document: this month's and last month's.
+        # The whole curve comes in one document per year; early in January the
+        # year before is read as well.
         return 2
 
     async def fetch_quotes(
@@ -82,14 +79,23 @@ class UsTreasuryProvider(Provider):
         symbols: Sequence[str],
         observation_types: Collection[ObservationType] | None = None,
     ) -> list[Quote]:
-        """The last few published curves, from this month's and last month's feeds."""
+        """The last few published curves, from this year's file.
+
+        While the year has fewer, the year before is read too.
+        """
         if observation_types is not None and ObservationType.YIELD not in observation_types:
             return []
         self._check(symbols)
         today = self._clock().date()
-        days: list[_Day] = []
-        for month in (_previous_month(today), today.replace(day=1)):
-            days += await self._feed({"field_tdr_date_value_month": f"{month:%Y%m}"})
+        try:
+            days = await self._year(today.year)
+        except ProviderResponseError as exc:
+            # A new year has no file until its first curve is published.
+            if not (today.month == 1 and exc.status_code == 404):
+                raise
+            days = []
+        if len(days) < _LATEST_OBSERVATIONS:
+            days += await self._year(today.year - 1)
         days.sort(key=lambda d: d.day)
         return self._to_quotes(symbols, days[-_LATEST_OBSERVATIONS:])
 
@@ -99,7 +105,7 @@ class UsTreasuryProvider(Provider):
         days: list[_Day] = []
         last = (end - timedelta(microseconds=1)).astimezone(UTC)
         for year in range(start.astimezone(UTC).year, last.year + 1):
-            days += await self._feed({"field_tdr_date_value": str(year)})
+            days += await self._year(year)
         in_range = sorted((d for d in days if start <= d.day < end), key=lambda d: d.day)
         return self._to_quotes([symbol], in_range)
 
@@ -127,8 +133,8 @@ class UsTreasuryProvider(Provider):
                     self.name, f"symbol {symbol!r} must be a feed field such as BC_10YEAR"
                 )
 
-    async def _feed(self, params: dict[str, str]) -> list[_Day]:
-        text = await self._client.get_text(_FEED_PATH, {"data": _DATASET, **params})
+    async def _year(self, year: int) -> list[_Day]:
+        text = await self._client.get_text(_YEAR_FILE.format(year=year))
         try:
             root = ET.fromstring(text)
         except ET.ParseError as exc:

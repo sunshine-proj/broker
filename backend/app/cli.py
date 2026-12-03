@@ -4,6 +4,7 @@ Usage:
     python -m app.cli seed [--file PATH]
     python -m app.cli portfolio [--file PATH]
     python -m app.cli search PROVIDER QUERY
+    python -m app.cli check-providers [PROVIDER ...] [--file PATH]
     python -m app.cli collect quotes PROVIDER [--types price,market_cap,...]
     python -m app.cli collect candles PROVIDER [--interval 1day] [--days 30]
     python -m app.cli collect history PROVIDER [--days 30]
@@ -58,7 +59,7 @@ from app.models.enums import (
     UserRole,
 )
 from app.providers.errors import ProviderError
-from app.providers.factory import ProviderFactory
+from app.providers.factory import ADAPTERS, ProviderFactory
 from app.repositories.auth import SqlAuthRepository
 from app.repositories.collection_jobs import SqlCollectionJobRepository
 from app.repositories.economic_data import SqlEconomicDataRepository
@@ -73,6 +74,7 @@ from app.services.auth import AuthError, AuthService
 from app.services.collection import CollectionOutcome, CollectionService
 from app.services.ingestion import IngestionService
 from app.services.portfolio import PortfolioError, apply_portfolios, load_portfolio_file
+from app.services.provider_check import CheckResult, CheckStatus, check_providers
 from app.services.provider_health import ProviderHealthService
 from app.services.reader_role import ReaderRoleError, ensure_app_role, ensure_reader_role
 from app.services.seed import SeedError, apply_seed, load_seed_file
@@ -156,6 +158,31 @@ async def search(settings: Settings, provider_name: str, query: str) -> None:
             f"{match.provider_symbol:<12} {match.exchange or '-':<8} {match.currency or '-':<8} "
             f"{match.instrument_type or '-':<22} {match.name}"
         )
+
+
+async def check(settings: Settings, path: Path, names: list[str]) -> list[CheckResult]:
+    """Try every provider's imports once and print the outcome. Needs no database."""
+    seed_file = load_seed_file(path)
+    unknown = sorted(set(names) - {provider.name for provider in seed_file.providers})
+    if unknown:
+        raise CommandError(f"Unknown provider: {', '.join(unknown)}")
+    factory = ProviderFactory(settings)
+    try:
+        results = await check_providers(
+            seed_file, factory, adapters=ADAPTERS, now=datetime.now(UTC), only=names
+        )
+    finally:
+        await factory.aclose()
+
+    print(f"{'PROVIDER':<12} {'IMPORT':<14} {'STATUS':<8} {'SAMPLE':<34} DETAIL")
+    for result in results:
+        print(
+            f"{result.provider:<12} {result.capability or '-':<14} {result.status:<8} "
+            f"{result.symbol or '-':<34} {result.detail}"
+        )
+    counts = {status: sum(r.status is status for r in results) for status in CheckStatus}
+    print("\n" + ", ".join(f"{count} {status}" for status, count in counts.items()))
+    return results
 
 
 async def collect(settings: Settings, request: CollectRequest) -> CollectionOutcome:
@@ -379,6 +406,12 @@ def _build_parser() -> argparse.ArgumentParser:
     search_parser.add_argument("provider")
     search_parser.add_argument("query")
 
+    check_parser = commands.add_parser(
+        "check-providers", help="check that every external API delivers data; stores nothing"
+    )
+    check_parser.add_argument("providers", nargs="*", help="providers to check (default: all)")
+    check_parser.add_argument("--file", type=Path, help="seed file (default: SEED_FILE setting)")
+
     commands.add_parser("jobs", help="list collection jobs and their status")
     commands.add_parser("reader-role", help="set up the read-only database role for Grafana")
     commands.add_parser("app-role", help="set up the backend's database role")
@@ -473,6 +506,9 @@ def main(argv: list[str] | None = None) -> int:
             asyncio.run(portfolio(settings, args.file or settings.portfolio_file))
         elif args.command == "search":
             asyncio.run(search(settings, args.provider, args.query))
+        elif args.command == "check-providers":
+            results = asyncio.run(check(settings, args.file or settings.seed_file, args.providers))
+            return 2 if any(result.is_problem for result in results) else 0
         elif args.command == "jobs":
             asyncio.run(list_jobs(settings))
         elif args.command == "reader-role":

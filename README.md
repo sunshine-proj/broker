@@ -520,6 +520,23 @@ Each run uses provider credits:
 
 CoinGecko's free plans require attribution ("Powered by CoinGecko") wherever its data is displayed, ECB data must cite the ECB as its source, and applications using the FRED API must show FRED's notice. FRED's terms also prohibit archiving its content, which is unresolved; see [docs/providers/fred.md](docs/providers/fred.md). Provider limits and licensing are documented in [docs/providers/](docs/providers/).
 
+### Checking the External APIs
+
+Check that every provider's API still delivers data:
+
+```bash
+docker compose run --rm migrate python -m app.cli check-providers
+docker compose run --rm migrate python -m app.cli check-providers ecb us_treasury   # only these
+```
+
+After a code change, rebuild the image first (`docker compose build`).
+
+For each provider of the seed file, each kind of import its adapter offers (quotes, candles, quote history, indicators) is requested once, for the first instrument or series mapped to it, and parsed as in collection. Nothing is stored. A passing check says that the API answers and its responses are understood, not that every symbol works.
+
+Each line ends as `ok`, `empty` (answered without values), `failed`, or `skipped` (disabled, or its API key is not set). The command exits with 2 if anything is `empty` or `failed`, and with 1 if it could not run.
+
+The requests are real and use quota: 2 Twelve Data credits and 3 CoinGecko calls for a full check. They are not retried. The command has its own rate limiter, which does not know what the running backend has used, so do not run it in a tight loop.
+
 ## Data Quality
 
 The `data_quality_check` job looks for problems in the stored data every 15 minutes and records each one as an issue (PRD FR-012). It never changes or deletes a value.
