@@ -306,8 +306,8 @@ Verified with tests against FRED's documented response format. Not yet run again
 - [x] Add European government yields.
 - [x] Add US Treasury yield curve.
 - [x] Add commodities.
-- [ ] Add gold and silver. *Gold is done; silver needs Twelve Data's Grow plan.*
-- [ ] Add oil and natural gas. *Blocked: WTI and Brent need Twelve Data's Grow plan, natural gas is not offered, and the EIA republishes both under third-party licences.*
+- [ ] Add gold and silver. *Gold is done; spot silver needs Twelve Data's Grow plan. The SLV fund is tracked meanwhile.*
+- [ ] Add oil and natural gas. *Blocked: WTI and Brent need Twelve Data's Grow plan, natural gas is not offered, and the EIA republishes both under third-party licences. The USO fund (WTI futures) is tracked meanwhile.*
 - [x] Create Commodities dashboard.
 - [ ] Add market indices where licensing permits. *None is available: every index on Twelve Data needs a paid plan, and no other configured provider is licensed to supply index levels.*
 - [x] Add additional macroeconomic indicators.

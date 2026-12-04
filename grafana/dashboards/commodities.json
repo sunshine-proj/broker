@@ -1,7 +1,7 @@
 {
   "uid": "commodities",
   "title": "Commodities",
-  "description": "Spot commodity prices and daily candles.",
+  "description": "Spot commodity prices and daily candles, and commodity fund share prices.",
   "tags": [
     "market-data"
   ],
@@ -115,7 +115,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "Spot gold (XAU/USD) is the only commodity on Twelve Data's free plan. Silver, crude oil and natural gas need a paid plan; free government sources republish oil and gas prices under third-party licences, so they are not collected."
+        "content": "Spot gold (XAU/USD) is the only spot commodity on Twelve Data's free plan. Spot silver, crude oil and natural gas need a paid plan; free government sources republish oil and gas prices under third-party licences, so they are not collected. The funds below (GLD gold, SLV silver, USO WTI crude futures) show share prices, not commodity prices."
       },
       "id": 2
     },
@@ -343,6 +343,114 @@
         }
       ],
       "id": 6
+    },
+    {
+      "type": "table",
+      "title": "Commodity funds: latest share prices",
+      "description": "Market prices of fund shares in US trading hours, not commodity prices.",
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 24,
+        "h": 6
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Age"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "marketdata"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "marketdata"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT symbol AS \"Symbol\",\n       instrument_name AS \"Name\",\n       provider AS \"Provider\",\n       value AS \"Share price\",\n       coalesce(currency, unit) AS \"Unit\",\n       quote_kind AS \"Kind\",\n       freshness AS \"Freshness\",\n       observed_at AS \"Observed\",\n       age_seconds AS \"Age\"\n  FROM v_latest_observation\n WHERE asset_type = 'etf' AND symbol IN ('GLD', 'SLV', 'USO')\n ORDER BY symbol, provider\n"
+        }
+      ],
+      "id": 7
+    },
+    {
+      "type": "timeseries",
+      "title": "Commodity funds: change over the time range",
+      "description": "Change since the first value in the selected time range.",
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 24,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 2,
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "marketdata"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "marketdata"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT observed_at AS \"time\",\n       symbol || ' · ' || provider AS metric,\n       (value / first_value(value) OVER (\n            PARTITION BY symbol, provider ORDER BY observed_at) - 1) * 100 AS value\n  FROM v_observation\n WHERE $__timeFilter(observed_at)\n   AND asset_type = 'etf' AND symbol IN ('GLD', 'SLV', 'USO')\n ORDER BY 1\n"
+        }
+      ],
+      "id": 8
     }
   ]
 }

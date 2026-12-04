@@ -140,7 +140,7 @@ Collect (from Phase 8):
 - Natural gas
 - Other supported commodities
 
-Coverage depends on the provider's plan and licensing. Twelve Data's free plan supplies spot gold only; silver, crude oil and natural gas need its Grow plan. Free government sources (EIA) republish oil and gas spot prices under third-party licences (Refinitiv, NGI), so they are not used. Commodities not available under a suitable licence are not collected.
+Coverage depends on the provider's plan and licensing. Twelve Data's free plan supplies spot gold only; silver, crude oil and natural gas need its Grow plan. Free government sources (EIA) republish oil and gas spot prices under third-party licences (Refinitiv, NGI), so they are not used. Commodities not available under a suitable licence are not collected. The US-listed funds SLV (silver) and USO (WTI crude futures) are tracked as ETFs as a stand-in; their share prices are never stored or presented as commodity prices.
 
 ### 3.8 Economic Indicators
 
@@ -810,11 +810,11 @@ The free plan allows 8 credits per minute and 800 per day, at one credit per sym
 
 | Group | Instruments | Polls per day | Credits per day |
 | --- | --- | --- | --- |
-| Stocks and ETFs (15 minutes over a 6.5-hour session, counting both ends) | 14 | 27 | 378 |
+| Stocks and ETFs (15 minutes over a 6.5-hour session, counting both ends) | 16 | 27 | 432 |
 | Forex pairs (30 minutes, 24 hours) | 5 | 48 | 240 |
 | Spot gold (30 minutes, 24 hours) | 1 | 48 | 48 |
-| Daily candles, counted twice for their retry | 20 | 2 | 40 |
-| **Total** | | | **706 of 800** |
+| Daily candles, counted twice for their retry | 22 | 2 | 44 |
+| **Total** | | | **764 of 800** |
 
 Forex moved from 15 to 30 minutes in Phase 8 to make room for more ETFs and gold. The ECB's daily reference rates cover further currency pairs at no cost to this quota.
 

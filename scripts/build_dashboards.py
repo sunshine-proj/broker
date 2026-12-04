@@ -850,19 +850,24 @@ def interest_rates() -> dict[str, Any]:
     )
 
 
+COMMODITY_FUNDS = "asset_type = 'etf' AND symbol IN ('GLD', 'SLV', 'USO')"
+
+
 def commodities() -> dict[str, Any]:
     where = "asset_type = 'commodity' AND symbol IN (${commodity:sqlstring})"
     return dashboard(
         "commodities",
         "Commodities",
-        "Spot commodity prices and daily candles.",
+        "Spot commodity prices and daily candles, and commodity fund share prices.",
         [
             attribution("twelve_data"),
             text(
                 "Coverage",
-                "Spot gold (XAU/USD) is the only commodity on Twelve Data's free plan. Silver, "
-                "crude oil and natural gas need a paid plan; free government sources republish "
-                "oil and gas prices under third-party licences, so they are not collected.",
+                "Spot gold (XAU/USD) is the only spot commodity on Twelve Data's free plan. Spot "
+                "silver, crude oil and natural gas need a paid plan; free government sources "
+                "republish oil and gas prices under third-party licences, so they are not "
+                "collected. The funds below (GLD gold, SLV silver, USO WTI crude futures) show "
+                "share prices, not commodity prices.",
                 height=4,
             ),
             latest_table(
@@ -899,6 +904,16 @@ def commodities() -> dict[str, Any]:
                 warn=3 * 3600,
                 crit=3 * 86400,
                 description="Prices are collected every 30 minutes; spot markets close at weekends.",
+            ),
+            latest_table(
+                "Commodity funds: latest share prices",
+                COMMODITY_FUNDS,
+                "Share price",
+                height=6,
+                description="Market prices of fund shares in US trading hours, not commodity prices.",
+            ),
+            performance_chart(
+                "Commodity funds: change over the time range", COMMODITY_FUNDS, height=10
             ),
         ],
         variables=[

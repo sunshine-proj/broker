@@ -118,14 +118,15 @@ trading_close = "16:00"
 # minute, restored on the minute, and 800 per day, restored at midnight UTC.
 # One credit per symbol. See docs/providers/twelve_data.md.
 #
-# Budget (PRD section 8): 14 stocks and ETFs polled every 15 minutes over a
+# Budget (PRD section 8): 16 stocks and ETFs polled every 15 minutes over a
 # 6.5-hour session, 5 forex pairs and gold polled every 30 minutes around the
-# clock, and one daily candle per instrument: 706 of 800 a day (see the jobs
+# clock, and one daily candle per instrument: 764 of 800 a day (see the jobs
 # section). Adding instruments needs a longer interval or a paid plan.
 #
 # The free plan covers US listings only, no market indices, and of the
 # commodities only gold (XAU/USD); silver, oil and natural gas need the Grow
-# plan (checked 2026-11-17).
+# plan (checked 2026-11-17 and 2026-12-04). SLV and USO, US-listed funds, stand
+# in for silver and crude oil.
 
 [[providers]]
 name = "twelve_data"
@@ -138,7 +139,7 @@ rate_limits = [
 ]
 # One credit per symbol, so a request can carry at most a minute's worth.
 max_batch_size = 8
-# At :00 and :30 the listed, forex and gold jobs together need 20 credits,
+# At :00 and :30 the listed, forex and gold jobs together need 22 credits,
 # which take three minutes at 8 a minute; the last request must not be refused.
 rate_limit_max_wait_seconds = 190
 # A rejected request still uses a credit, so after HTTP 429 the client waits
@@ -277,6 +278,28 @@ exchange = "ARCX"
 currency = "USD"
 metadata = { country = "US", figi = "BBG000CRGBW9", issuer = "State Street", focus = "Physical gold" }
 providers = { twelve_data = "GLD" }
+
+# Funds standing in for silver and crude oil, whose spot prices the free plan does
+# not cover. These are market prices of fund shares, not prices of the commodity;
+# USO holds futures, so it also drifts from the oil price as contracts roll.
+
+[[instruments]]
+symbol = "SLV"
+name = "iShares Silver Trust"
+asset_type = "etf"
+exchange = "ARCX"
+currency = "USD"
+metadata = { country = "US", figi = "BBG000NDDZ21", issuer = "BlackRock iShares", focus = "Physical silver" }
+providers = { twelve_data = "SLV" }
+
+[[instruments]]
+symbol = "USO"
+name = "United States Oil Fund"
+asset_type = "etf"
+exchange = "ARCX"
+currency = "USD"
+metadata = { country = "US", figi = "BBG000NL4CR7", issuer = "USCF", focus = "WTI crude oil futures" }
+providers = { twelve_data = "USO" }
 
 # Forex: symbol is BASE/QUOTE and currency is the quote currency. EUR/USD and
 # EUR/GBP also carry the ECB's daily reference rate (see the ECB section).
@@ -986,9 +1009,9 @@ providers = { us_treasury = "BC_20YEAR" }
 
 # --- Collection jobs ---------------------------------------------------------------
 # Times are UTC. Budgets (per provider sections above):
-#   Twelve Data: 14 listed x 27 polls (09:30 to 16:00 New York, both ends)
+#   Twelve Data: 16 listed x 27 polls (09:30 to 16:00 New York, both ends)
 #                + 5 forex x 48 polls + 1 gold x 48 polls
-#                + 20 candles x 2 (with retry) + 5 backfill = 711 of 800 a day.
+#                + 22 candles x 2 (with retry) + 5 backfill = 769 of 800 a day.
 #   CoinGecko:   288 market polls + 12 dominance polls x 2 requests + 5 backfill
 #                = 317 a day, 9,827 in a 31-day month, of 10,000.
 
@@ -1193,6 +1216,12 @@ name = "core"
 title = "Core markets"
 description = "One benchmark per asset class."
 instruments = ["SPY", "QQQ", "BTC/USD", "ETH/USD", "EUR/USD", "XAU/USD", "US10Y", "EA-AAA-10Y", "SOFR", "ESTR"]
+
+[[watchlists]]
+name = "commodities"
+title = "Gold, silver and oil"
+description = "Spot gold beside gold, silver and WTI-futures funds; fund share prices are not commodity prices."
+instruments = ["XAU/USD", "GLD", "SLV", "USO"]
 
 [[watchlists]]
 name = "crypto_venues"

@@ -69,7 +69,7 @@ PostgreSQL + TimescaleDB
 | US Treasury | Daily Treasury par yield curve | None | [us_treasury.md](docs/providers/us_treasury.md) |
 | FRED | US Treasury yields, federal funds rate, US economic indicators | Required | [fred.md](docs/providers/fred.md) |
 
-Not covered by the free plans in use: stocks outside the US, market indices, silver, crude oil and natural gas. Twelve Data offers them from its paid Grow plan.
+Not covered by the free plans in use: stocks outside the US, market indices, spot silver, crude oil and natural gas. Twelve Data offers them from its paid Grow plan. The funds SLV (silver) and USO (WTI crude futures) are tracked as a stand-in.
 
 API access and coverage depend on provider subscriptions and licensing. Default collection intervals are sized to fit the providers' free plans; see the data refresh strategy in [PRD.md](PRD.md).
 
@@ -299,7 +299,7 @@ Open <http://localhost:3000> and sign in with `GRAFANA_ADMIN_USER` and `GRAFANA_
 | Forex Monitor | Market and ECB reference rates, side by side |
 | Government Bond Yields | Yield curve and yield history of the US Treasury curve and the euro area curves; choose a curve and a provider |
 | Interest Rates | €STR, ECB key rates, SOFR, EFFR, OBFR and the federal funds rate |
-| Commodities | Spot gold price and daily candles |
+| Commodities | Spot gold price and daily candles; gold, silver and oil fund share prices |
 | Economic Indicators | Latest values, history and revisions of each indicator |
 | Collector Monitoring | Provider health, jobs, runs per hour, run durations, collection latency, failures |
 | Data Quality | Open issues, gaps and their backfill, conflicts and spikes, provider comparison, suspect values, collection latency |
@@ -399,7 +399,7 @@ After editing the file, rebuild and restart: `docker compose up -d --build`.
 
 The file currently tracks:
 
-- 7 US stocks, 7 ETFs, 5 forex pairs and spot gold through Twelve Data;
+- 7 US stocks, 9 ETFs (including the gold, silver and oil funds GLD, SLV and USO), 5 forex pairs and spot gold through Twelve Data;
 - 10 cryptocurrencies through CoinGecko;
 - 5 Tether-quoted crypto pairs through Binance;
 - 14 euro reference exchange rates, €STR, two ECB key rates, 8 euro-area government yields and 7 euro-area economic indicators through the ECB;

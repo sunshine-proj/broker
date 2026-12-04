@@ -2,7 +2,7 @@
 
 Adapter: [backend/app/providers/twelve_data.py](../../backend/app/providers/twelve_data.py). Provider name in the seed file: `twelve_data`.
 
-Facts below were checked on **2026-11-16** (plan coverage on **2026-11-17**) against Twelve Data's documentation and against live responses from a free Basic plan key. Re-check them when changing plan or when the adapter misbehaves.
+Facts below were checked on **2026-11-16** (plan coverage on **2026-11-17**; silver, oil and the funds SLV and USO again on **2026-12-04**) against Twelve Data's documentation and against live responses from a free Basic plan key. Re-check them when changing plan or when the adapter misbehaves.
 
 ## Supported Asset Classes
 
@@ -30,7 +30,7 @@ Checked on 2026-11-17 with the reference endpoints (`/stocks`, `/etfs`, `/indice
 | Silver (`XAG/USD`), WTI crude (`WTI/USD`), Brent (`XBR/USD`) | No: HTTP 200 with a per-symbol `code: 403`, "not available with your plan" |
 | Natural gas | Not listed at all |
 
-So the seed tracks US listings only, no indices, and gold as the only commodity. Silver, oil, more exchanges and indices need a paid plan.
+So the seed tracks US listings only, no indices, and gold as the only spot commodity. The US-listed funds `SLV` (silver) and `USO` (WTI crude futures) are on the Basic plan and are tracked as ETFs: their value is the market price of a fund share, not of the commodity. Silver, oil, more exchanges and indices need a paid plan.
 
 ## Endpoints Used
 
@@ -85,15 +85,15 @@ PRD section 8, as the startup budget check counts it:
 
 | Job | Credits a day |
 | --- | --- |
-| 14 stocks and ETFs, every 15 minutes over a 6.5-hour session (27 polls) | 378 |
+| 16 stocks and ETFs, every 15 minutes over a 6.5-hour session (27 polls) | 432 |
 | 5 forex pairs, every 30 minutes around the clock | 240 |
 | Gold, every 30 minutes around the clock | 48 |
-| One daily candle for each of the 20 instruments, counted twice for its retry | 40 |
-| **Total** | **706 of 800** |
+| One daily candle for each of the 22 instruments, counted twice for its retry | 44 |
+| **Total** | **764 of 800** |
 
-On-demand candle collection and symbol searches come out of the remaining 94.
+On-demand candle collection and symbol searches come out of the remaining 36, of which the daily backfill may use 5.
 
-At :00 and :30 the stock, forex and gold jobs together need 20 credits, which take three minutes at 8 a minute. `rate_limit_max_wait_seconds = 190` lets the last request wait for them instead of being refused.
+At :00 and :30 the stock, forex and gold jobs together need 22 credits, which take three minutes at 8 a minute. `rate_limit_max_wait_seconds = 190` lets the last request wait for them instead of being refused.
 
 ## Errors
 
