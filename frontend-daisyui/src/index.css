@@ -1,0 +1,76 @@
+@import "tailwindcss";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+
+@plugin "daisyui" {
+  themes: false;
+}
+
+/* The components shared with the HeroUI frontend use these classes. */
+@source "../../frontend/src/components/Change.tsx";
+@source "../../frontend/src/components/Sparkline.tsx";
+@source "../../frontend/src/components/YieldCurveChart.tsx";
+
+/*
+ * The design rules are those of the HeroUI frontend
+ * (.claude/skills/frontend-design/SKILL.md), with the same values: the page is
+ * base-100, panels base-200, table heads and the active item base-300.
+ */
+@plugin "daisyui/theme" {
+  name: "market";
+  default: true;
+  prefersdark: true;
+  color-scheme: dark;
+
+  --color-base-100: #0b0c0f;
+  --color-base-200: #15171c;
+  --color-base-300: #22252c;
+  --color-base-content: #ececee;
+  --color-primary: #2f7fdc;
+  --color-primary-content: #ffffff;
+  --color-secondary: #22252c;
+  --color-secondary-content: #ececee;
+  --color-accent: #2f7fdc;
+  --color-accent-content: #ffffff;
+  --color-neutral: #22252c;
+  --color-neutral-content: #ececee;
+  --color-info: #338ced;
+  --color-info-content: #0b0c0f;
+  --color-success: #53c556;
+  --color-success-content: #0b0c0f;
+  --color-warning: #d28e05;
+  --color-warning-content: #0b0c0f;
+  --color-error: #f0787a;
+  --color-error-content: #0b0c0f;
+
+  --radius-selector: 0.5rem;
+  --radius-field: 0.375rem;
+  --radius-box: 0.75rem;
+
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+
+  --border: 1px;
+
+  --depth: 0;
+  --noise: 0;
+}
+
+@theme {
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  /* Direction of a change. Always beside a sign, never colour alone. */
+  --color-up: #53c556;
+  --color-down: #f0787a;
+  /* The names the shared components use. */
+  --color-foreground: #ececee;
+  --color-muted: #9a9ea8;
+  --color-separator: #262931;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+}
