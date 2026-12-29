@@ -38,6 +38,14 @@
 		reverse_proxy grafana-auth:3000
 	}
 
+	# The web frontend (PRD FR-018): static files without data. The app reads the
+	# REST API below with the user's session and sends the browser to the login
+	# page when there is none.
+	redir /app /app/ 308
+	handle /app/* {
+		reverse_proxy frontend:8080
+	}
+
 	# The login page, the REST API and its documentation. The backend checks
 	# the session cookie or API token itself: the data may not be redistributed,
 	# so only people with an account may read it. Manual job triggers also need

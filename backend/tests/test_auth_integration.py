@@ -78,6 +78,30 @@ async def test_signing_out_ends_the_session(client: TestClient, accounts: dict) 
     assert client.get("/api/v1/auth/me").status_code == 401
 
 
+@pytest.mark.parametrize(
+    ("form", "target"),
+    [
+        ({}, "/docs"),
+        ({"next": "/app/"}, "/app/"),
+        # Never to another site.
+        ({"next": "https://evil.example/"}, "/docs"),
+        ({"next": "//evil.example/"}, "/docs"),
+    ],
+)
+async def test_signing_out_returns_to_the_page_it_was_asked_for(
+    client: TestClient, accounts: dict, form: dict, target: str
+) -> None:
+    login(client, "vic", PASSWORD)
+
+    response = client.post("/auth/logout", data=form, follow_redirects=False)
+
+    assert (response.status_code, response.headers["location"]) == (
+        303,
+        f"/auth/login?next={target}",
+    )
+    assert client.get("/api/v1/auth/me").status_code == 401
+
+
 async def test_wrong_passwords_lock_the_account(
     client: TestClient, accounts: dict, empty_database: AsyncEngine
 ) -> None:

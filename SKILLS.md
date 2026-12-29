@@ -21,7 +21,7 @@ All backend code lives under `backend/app/`. One responsibility per package:
 | `database.py` | Engine, session factory, session dependency | Queries |
 | `cli.py` | Administrative commands (`python -m app.cli`) | Business logic |
 
-Alembic revisions live in `backend/migrations/versions/`. Tests live under `backend/tests/`.
+Alembic revisions live in `backend/migrations/versions/`. Tests live under `backend/tests/`. The web frontend lives in `frontend/` (section 14).
 
 ## 2. Python
 
@@ -143,4 +143,16 @@ ruff format --check .
 pytest
 ```
 
+For the web frontend, run `scripts/check-frontend.sh`.
+
 All new functionality includes tests. Prefer readable code over clever abstractions.
+
+## 14. Web Frontend
+
+- Layout under `frontend/src/`: `api/` (client, queries, generated types), `lib/` (formatting, names, colours), `components/` (shared), `pages/` (one per route).
+- Follow the design rules in [.claude/skills/frontend-design/SKILL.md](.claude/skills/frontend-design/SKILL.md).
+- API types are generated, never written by hand. After changing the API, run `scripts/export_openapi.py` and then `npm run api:types`; tests fail when either is out of date.
+- Fetch through the hooks in `api/queries.ts`, never with `fetch` in a component.
+- Keep decimals as strings until they are formatted or drawn.
+- Pin exact versions in `package.json`, and add a package only when HeroUI and the platform cannot do the job.
+- Tests mock the API; they need no backend.

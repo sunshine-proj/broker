@@ -1,0 +1,53 @@
+# Serves the web frontend inside its container (frontend/Dockerfile).
+#
+# In development this port is published, so /api and /auth are passed on to the
+# backend: the session cookie then belongs to one origin. In production the
+# HTTPS proxy (proxy/Caddyfile) sends only /app here and the rest to the backend.
+{
+	admin off
+	persist_config off
+	auto_https off
+}
+
+:8080 {
+	handle /healthz {
+		respond 200
+	}
+
+	redir / /app/ 302
+	redir /app /app/ 302
+
+	handle_path /app/* {
+		root * /srv/app
+		encode zstd gzip
+
+		header {
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			X-Content-Type-Options "nosniff"
+			Referrer-Policy "strict-origin-when-cross-origin"
+			-Server
+		}
+
+		# Built files carry a content hash in their name; a missing one is a
+		# 404, not the page.
+		handle /assets/* {
+			header Cache-Control "public, max-age=31536000, immutable"
+			file_server
+		}
+		# Every other path is a page of the app.
+		handle {
+			header Cache-Control "no-cache"
+			try_files {path} /index.html
+			file_server
+		}
+	}
+
+	@backend path /api/* /auth/*
+	handle @backend {
+		reverse_proxy backend:8000
+	}
+
+	handle {
+		respond 404
+	}
+}

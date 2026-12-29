@@ -17,6 +17,10 @@ htmlcov/
 build/
 dist/
 
+# Node
+node_modules/
+*.tsbuildinfo
+
 # Editors / OS
 .idea/
 .vscode/

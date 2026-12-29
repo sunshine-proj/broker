@@ -12,7 +12,9 @@ How to run the platform in production: the server, the configuration, HTTPS, acc
             |  proxy  |  Caddy: HTTPS (Let's Encrypt), security headers
             +----+----+
    /grafana/ ... | ... /auth, /api/v1, /docs   (every request: signed in?
-                 |                            asks the backend, /auth/verify)
+   /app/ ....... |                            asks the backend, /auth/verify)
+   (frontend:    |
+   static files) |
    +-------------+--------------+
    | grafana                    | backend ---- providers (internet)
    |   |                        |   |
@@ -25,7 +27,8 @@ How to run the platform in production: the server, the configuration, HTTPS, acc
 
 - **Two Compose files:** `docker-compose.yml` is the whole stack and publishes nothing. `docker-compose.prod.yml` adds the proxy. The production `.env` selects both with `COMPOSE_FILE`, so plain `docker compose` commands use them. `docker-compose.override.yml`, which publishes every port for development, is then not loaded.
 - **Networks:** the `internal` network has no route to the outside world. The database and Prometheus are only on it. The backend (provider calls), the `migrate` service (command-line collection), Alertmanager (notifications) and the proxy are also on `egress`.
-- **Sign-in:** one set of accounts for Grafana and the API (PRD FR-017). The proxy reaches Grafana over a third network, `grafana_auth`, with fixed addresses, so Grafana can trust the user it passes on.
+- **Web frontend:** the proxy passes `/app/` to the `frontend` container, which serves static files on the internal network. They contain no data; the application reads the REST API with the user's session.
+- **Sign-in:** one set of accounts for Grafana, the web frontend and the API (PRD FR-017). The proxy reaches Grafana over a third network, `grafana_auth`, with fixed addresses, so Grafana can trust the user it passes on.
 - **Not reachable from outside:** the database, Prometheus, Alertmanager and the backend's `/metrics`.
 
 ## Server Requirements
@@ -144,9 +147,10 @@ From any machine:
 SMOKE_PASSWORD='alice's password' scripts/smoke_test.sh https://data.example.com alice
 ```
 
-It checks 26 things:
+It checks 29 things:
 - the redirect to Grafana; Grafana, the API and its documentation refusing anonymous requests, browsers being sent to the login page, and a forged user header being ignored;
 - a wrong password being refused, then signing in: a `Secure`, `HttpOnly` cookie, the API data and documentation, and Grafana knowing the user;
+- the web frontend being served, with its content security policy;
 - manual triggers still needing the administrator key;
 - `/metrics` and unknown paths not being served;
 - signing out ending the session;
@@ -161,6 +165,7 @@ Then sign in and check the System Monitoring dashboard: everything up, no firing
 | --- | --- | --- |
 | Login | `https://DOMAIN/auth/login`, sign out at `/auth/logout` | Platform accounts ([Accounts](#accounts)) |
 | Grafana | `https://DOMAIN/grafana/` (`/` redirects there) | Signed-in users |
+| Web frontend | `https://DOMAIN/app/` | Signed-in users |
 | REST API | `https://DOMAIN/api/v1/...`, documentation at `/docs` | Signed-in users and API tokens |
 | Prometheus, Alertmanager | Not published; use an SSH tunnel | Server administrators |
 
@@ -297,9 +302,9 @@ Image versions are pinned in the Compose files and Dockerfiles. Update them deli
 | Setting | Where | Why |
 | --- | --- | --- |
 | Restart `unless-stopped` | every long-running service | Restarts after a crash or a reboot. `migrate` is `"no"`: it runs once per start. |
-| Health checks | db, backend, grafana, prometheus, alertmanager, proxy | Dependent services wait for health; `docker compose ps` shows it. |
+| Health checks | db, backend, frontend, grafana, prometheus, alertmanager, proxy | Dependent services wait for health; `docker compose ps` shows it. |
 | `stop_grace_period` | db (60 s), backend (30 s) | A clean database shutdown; the current collection request finishes. |
-| Memory and CPU limits | every service | One misbehaving service cannot starve the others. db 2 GB, backend 1 GB, Grafana 1 GB, Prometheus 1 GB, migrate 1 GB, backup 512 MB, proxy and Alertmanager 256 MB. |
+| Memory and CPU limits | every service | One misbehaving service cannot starve the others. db 2 GB, backend 1 GB, Grafana 1 GB, Prometheus 1 GB, migrate 1 GB, backup 512 MB, proxy and Alertmanager 256 MB, frontend 128 MB. |
 | Log rotation | every service | `json-file`, 5 files of 10 MB each. |
 | `no-new-privileges` | every service | No privilege gain through setuid binaries. |
 | All capabilities dropped | every service except db | The proxy gets back only `NET_BIND_SERVICE`, for ports 80 and 443. The database's entrypoint needs its capabilities to drop root. |
@@ -330,6 +335,8 @@ docker run --rm -v "$PWD/backend":/src:ro python:3.12.15-slim-bookworm \
 docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.1 \
     image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed market-data-platform-backend
 ```
+
+The web frontend was reviewed on 2026-12-29: `npm audit` (in `frontend/`) found no known vulnerabilities, and all versions are pinned. Trivy found 8 HIGH vulnerabilities in its image, all in Go libraries of the Caddy 2.11.9 binary, which the proxy uses too. Update both (`docker-compose.prod.yml`, `frontend/Dockerfile`) when a Caddy release fixes them.
 
 ## Security Checklist
 

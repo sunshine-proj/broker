@@ -208,6 +208,31 @@ services:
     networks:
       - internal
 
+  # The web frontend (PRD FR-018): static files under /app/. It holds no secrets
+  # and reads everything through the REST API with the user's own session.
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    <<: *hardened
+    read_only: true
+    tmpfs:
+      - /tmp
+    deploy:
+      resources:
+        limits: {cpus: "0.5", memory: 128m}
+    logging: *logging
+    networks:
+      - internal
+
   # Scrapes the backend's metrics and evaluates the alert rules (PRD FR-013).
   prometheus:
     image: prom/prometheus:v3.15.1

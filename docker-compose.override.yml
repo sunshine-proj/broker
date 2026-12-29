@@ -1,7 +1,7 @@
 # Development: loaded automatically by `docker compose` together with
 # docker-compose.yml. Publishes every service's port on BIND_ADDRESS
-# (127.0.0.1 by default), so the database, API, Grafana, Prometheus and
-# Alertmanager can be reached from this machine only.
+# (127.0.0.1 by default), so the database, API, web frontend, Grafana,
+# Prometheus and Alertmanager can be reached from this machine only.
 #
 # Production does not use this file: COMPOSE_FILE in the production .env names
 # docker-compose.yml and docker-compose.prod.yml instead (docs/deployment.md).
@@ -24,6 +24,13 @@ services:
   grafana:
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${GRAFANA_PORT:-3000}:3000"
+    networks:
+      - internal
+      - egress
+
+  frontend:
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${FRONTEND_PORT:-8080}:8080"
     networks:
       - internal
       - egress

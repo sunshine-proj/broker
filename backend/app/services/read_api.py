@@ -6,9 +6,9 @@ are in app/repositories/read_queries.py.
 
 import uuid
 from collections.abc import Callable, Collection
-from datetime import datetime
+from datetime import datetime, timedelta
 from http import HTTPStatus
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
@@ -49,6 +49,17 @@ PRICE_TYPES = (
     ObservationType.YIELD,
     ObservationType.INDEX_LEVEL,
 )
+
+# How far /prices/history can be thinned out: one value per provider and bucket.
+HistoryBucket = Literal["5min", "15min", "30min", "1h", "4h", "1day"]
+BUCKETS: dict[HistoryBucket, timedelta] = {
+    "5min": timedelta(minutes=5),
+    "15min": timedelta(minutes=15),
+    "30min": timedelta(minutes=30),
+    "1h": timedelta(hours=1),
+    "4h": timedelta(hours=4),
+    "1day": timedelta(days=1),
+}
 
 # The observation type an instrument's history defaults to.
 PRIMARY_TYPE = {
@@ -160,6 +171,7 @@ async def price_history(
     provider: str | None,
     start: datetime,
     end: datetime,
+    bucket: HistoryBucket | None,
     limit: int,
     offset: int,
 ) -> Page[ObservationOut]:
@@ -171,6 +183,7 @@ async def price_history(
         start=start,
         end=end,
         provider=provider,
+        bucket=BUCKETS[bucket] if bucket is not None else None,
         limit=limit + 1,
         offset=offset,
     )

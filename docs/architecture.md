@@ -380,6 +380,7 @@ router (app/api/v1)          parses and validates query parameters
 - **Latest values:** `/prices/latest`, `/forex/rates` and `/bonds/yields` combine each instrument-provider mapping with the requested observation types. For each combination, a `LATERAL` subquery takes the newest row through the hypertable's primary key, read backwards. The cost grows with the number of series, not with the history; on the live data the query takes about 4 ms.
 - **Indicators:** `/indicators` takes each indicator's most recent period the same way, choosing the latest revision. `/indicators/{code}/observations` uses `DISTINCT ON` for current values, or returns every revision with `include_revisions`.
 - **Main value:** `/prices/history` defaults to each instrument's main observation type: `price` for stocks, ETFs, crypto and commodities, `rate` for forex and interest rates, `yield` for government bond yields, and `index_level` for indices.
+- **Buckets:** `bucket` on `/prices/history` keeps the last stored row per provider and `time_bucket` with `DISTINCT ON`, so a month of 1-minute data draws from hundreds of rows instead of tens of thousands. Rows are returned as stored, never averaged.
 - **Unknown names:** a provider name in a filter that does not exist is an error (`unknown_provider`), not an empty result, so a typo is noticed.
 - **Providers:** `/providers` shows only the rate limits from a provider's configuration. Authentication settings, including the name of the key variable, are never returned.
 
@@ -404,6 +405,7 @@ portfolio_holding --> v_portfolio_holding, portfolio_value_history()   with fx_r
 - **Currency conversion:** `fx_rate(from, to, day)` tries a direct pair (or its inverse) from any provider, preferring the ECB, then a cross through EUR or USD. Pairs are found by the `base` and `quote` metadata of forex and crypto instruments, so `USDT` converts through `USDT/USD`. No rate gives an empty value.
 - **Portfolio history:** `portfolio_value_history()` is set-based: each holding's closes are carried forward over a calendar of days with window functions, and each currency is converted once per day, not once per holding and day.
 - **Seed and portfolio files:** watchlists, groups and spreads are applied with the seed by `SqlListRepository`; lists and spreads removed from the file are disabled. `python -m app.cli portfolio` replaces every portfolio from the private file through `SqlPortfolioRepository`, after checking every holding, so a bad file changes nothing.
+- **Yield spreads:** `v_yield_spread` evaluates each leg on its own (`LATERAL ... OFFSET 0`, migration `0011`). Joining the two legs directly let the planner pair every close of one with every close of the other, which took up to minutes.
 - **API:** `app/api/v1/analytics.py` -> `services/analytics.py` -> `SqlAnalyticsRepository`, which only filters and orders the views.
 
 ## Authentication
@@ -426,6 +428,23 @@ proxy --forward_auth /auth/verify--> 204 + X-WEBAUTH-USER / X-WEBAUTH-ROLE --> G
 - **Rights:** the backend's role reads and updates accounts and inserts sessions; deleting old sessions is the owner's, at every start (`prune-sessions`). Grafana's read-only role cannot read the three tables at all.
 - **Grafana:** in production, Caddy drops any client-sent `X-Webauth-*` headers, calls `/auth/verify` for every `/grafana` request, and copies the user and role from the answer. Grafana (`GF_AUTH_PROXY_*`) accepts them only from the proxy's fixed address on the `grafana_auth` network, creates the user on first visit, and syncs the role (`admin` -> Admin, `viewer` -> Viewer).
 - **Tests:** API tests sign in through `tests.conftest.signed_in`, which overrides `current_user`. `tests/test_auth.py` checks that every route in the OpenAPI schema but health refuses anonymous requests; `tests/test_auth_integration.py` signs in for real.
+
+## Web Frontend
+
+PRD FR-018: a single-page application in `frontend/`, served under `/app/`.
+
+```text
+browser --/app/*---------> frontend container (Caddy: static files)
+        --/api, /auth----> backend   (development: through the frontend's Caddy or Vite;
+                                      production: through the HTTPS proxy)
+```
+
+- **One origin:** pages, API and login share an origin in every setup, so the `HttpOnly` session cookie works without CORS and the application never sees a token.
+- **Sign-in:** a 401 from any query sends the browser to `/auth/login?next=<page>`. Signing out posts to `/auth/logout` with `next=/app/`.
+- **Types:** `scripts/export_openapi.py` writes `frontend/openapi.json`, from which `openapi-typescript` generates `src/api/schema.d.ts`. A backend test and `npm run api:check` fail when either is out of date.
+- **Data:** TanStack Query caches and refreshes the queries in `src/api/queries.ts`.
+- **Charts:** Lightweight Charts for time series and the yield curve; the ranges choose a `bucket` that fits.
+- **Serving:** files with a hash in their name are cached for a year, `index.html` never. The content security policy allows scripts, fonts and connections from the own origin only; styles also inline, which React Aria's positioning needs.
 
 ## Grafana
 
@@ -543,6 +562,7 @@ Operated as described in [deployment.md](deployment.md).
 | `docker-compose.yml` | The stack. No published ports; an `internal` network without a route out, and `egress` for the services that need the internet. Limits, log rotation and hardening. |
 | `docker-compose.override.yml` | Development, loaded automatically: publishes the ports on `BIND_ADDRESS` |
 | `docker-compose.prod.yml` | Production, selected by `COMPOSE_FILE`: the Caddy reverse proxy (`proxy/Caddyfile`) and Grafana's HTTPS settings |
+| `frontend/Dockerfile`, `frontend/Caddyfile` | Builds the web frontend and serves it on port 8080, without root or any capability |
 | `db/Dockerfile` | TimescaleDB with Alpine's security updates, for the database and the backup service |
 | `backup/` | The backup service: `loop.sh` schedules, `run-backup.sh` dumps, verifies, checksums, prunes and records |
 | `scripts/generate_env.py`, `check_env.py` | Create a `.env` with random secrets; check one for production |

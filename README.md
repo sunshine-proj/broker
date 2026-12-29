@@ -2,7 +2,7 @@
 
 A self-hosted financial market data aggregation platform supporting stocks, ETFs, cryptocurrencies, forex, government bond yields, interest rates, commodities, market indices, and economic indicators.
 
-**Status:** Phases 0 to 7 are complete (the MVP). Phase 8 (additional market coverage) is complete except for the items its providers' free plans do not cover. Phases 9 (data quality and reliability), 10 (monitoring and alerting) and 11 (security and production deployment) are complete. Phase 12 adds user authentication (one login for the API and Grafana), analytics (returns, moving averages, volatility, relative performance, currency conversion, yield spreads and curves), watchlists, instrument groups and portfolio tracking; see [ROADMAP.md](ROADMAP.md). For a production deployment, see [docs/deployment.md](docs/deployment.md). Collection runs automatically on schedules defined in the seed file, and the collected data is served by the REST API and shown in Grafana dashboards. Seven providers are integrated:
+**Status:** Phases 0 to 7 are complete (the MVP). Phase 8 (additional market coverage) is complete except for the items its providers' free plans do not cover. Phases 9 (data quality and reliability), 10 (monitoring and alerting) and 11 (security and production deployment) are complete. Phase 12 adds user authentication (one login for the API and Grafana), analytics (returns, moving averages, volatility, relative performance, currency conversion, yield spreads and curves), watchlists, instrument groups and portfolio tracking; see [ROADMAP.md](ROADMAP.md). Phases 13 and 14 add a web frontend beside Grafana. For a production deployment, see [docs/deployment.md](docs/deployment.md). Collection runs automatically on schedules defined in the seed file, and the collected data is served by the REST API and shown in Grafana dashboards and a web frontend. Seven providers are integrated:
 
 - **Twelve Data:** US stocks, ETFs, forex, spot gold.
 - **CoinGecko:** crypto prices and market data, averaged across exchanges.
@@ -12,7 +12,7 @@ A self-hosted financial market data aggregation platform supporting stocks, ETFs
 - **US Treasury:** the daily Treasury par yield curve.
 - **FRED:** US Treasury yields, federal funds rate, US statistics. Needs a key, and its jobs are disabled; see the licensing note in [docs/providers/fred.md](docs/providers/fred.md).
 
-Collect financial data from multiple providers, normalize it, store historical observations, and visualize everything through Grafana.
+Collect financial data from multiple providers, normalize it, store historical observations, and visualize everything through Grafana or the web frontend.
 
 ## Features (planned)
 
@@ -23,6 +23,7 @@ Collect financial data from multiple providers, normalize it, store historical o
 - Automated data collection
 - REST API
 - Grafana dashboards
+- Web frontend (HeroUI, dark theme)
 - Docker Compose deployment
 - Extensible provider architecture
 
@@ -40,7 +41,7 @@ Data Normalization
         v
 PostgreSQL + TimescaleDB
         |
-        +----------> FastAPI
+        +----------> FastAPI ------> Web frontend
         |
         +----------> Grafana
 ```
@@ -55,6 +56,7 @@ PostgreSQL + TimescaleDB
 - Alembic
 - APScheduler
 - Grafana
+- React, TypeScript and HeroUI (web frontend)
 - Docker Compose
 
 ## Data Providers
@@ -125,12 +127,13 @@ curl http://localhost:8000/api/v1/health
 | Login | <http://localhost:8000/auth/login> |
 | FastAPI | <http://localhost:8000> |
 | API documentation | <http://localhost:8000/docs> (after signing in) |
+| Web frontend | <http://localhost:8080/app/> (after signing in) |
 | Grafana | <http://localhost:3000> |
 | Prometheus | <http://localhost:9090> |
 | Alertmanager | <http://localhost:9093> |
 | Backend metrics | <http://localhost:8000/metrics> |
 
-Create your account before using the API (see [Authentication](#authentication)):
+Create your account before using the API or the web frontend (see [Authentication](#authentication)):
 
 ```bash
 docker compose run --rm migrate python -m app.cli user add yourname --admin
@@ -184,6 +187,29 @@ docker compose up -d db
 scripts/check-docker.sh
 ```
 
+### Web Frontend
+
+Requires Node.js 22.18 or newer. The backend must be running.
+
+```bash
+cd frontend
+npm ci
+npm run dev        # http://localhost:5180/app/, passes /api and /auth to localhost:8000
+```
+
+Set `BACKEND_URL` to use a backend at another address. Run linting, types, tests, the API type check and the build with:
+
+```bash
+scripts/check-frontend.sh
+```
+
+After changing the API, regenerate the schema (in the backend's Python environment) and the types:
+
+```bash
+scripts/export_openapi.py
+cd frontend && npm run api:types
+```
+
 The backend design is described in [docs/architecture.md](docs/architecture.md).
 
 ## Project Structure
@@ -206,6 +232,15 @@ backend/
     seed.toml       # what the platform tracks
     tests/
 
+frontend/           # the web frontend
+    src/
+        api/        # client, queries, types generated from openapi.json
+        components/
+        lib/        # formatting, names, chart colours
+        pages/
+    Caddyfile       # serves the built files under /app/
+    openapi.json    # exported by scripts/export_openapi.py
+
 grafana/
     dashboards/     # generated by scripts/build_dashboards.py
     provisioning/   # datasources and dashboard provider
@@ -219,7 +254,8 @@ docker-compose.yml           # the stack; publishes no ports
 docker-compose.override.yml  # development: publishes ports on 127.0.0.1
 docker-compose.prod.yml      # production: adds the HTTPS reverse proxy
 
-scripts/            # check.sh, check-docker.sh, check_monitoring.sh,
+scripts/            # check.sh, check-docker.sh, check-frontend.sh,
+                    # check_monitoring.sh, export_openapi.py,
                     # build_dashboards.py, check_dashboards.py,
                     # generate_env.py, check_env.py, restore.sh,
                     # test_backup_restore.sh, smoke_test.sh
@@ -241,7 +277,7 @@ Base path: `/api/v1`. Interactive documentation: <http://localhost:8000/docs> (S
 | GET | `/instruments` | Instruments, with each provider's symbol. Filters: `asset_type`, `provider`, `search`, `enabled` |
 | GET | `/instruments/{id}` | Instrument details |
 | GET | `/prices/latest` | Latest value of each instrument from each provider. Filters: `asset_type`, `symbol`, `instrument_id`, `provider`, `observation_type` |
-| GET | `/prices/history` | Values of one instrument over time (`instrument_id`; `observation_type`, `provider`, `start`, `end`) |
+| GET | `/prices/history` | Values of one instrument over time (`instrument_id`; `observation_type`, `provider`, `start`, `end`; `bucket=5min\|15min\|30min\|1h\|4h\|1day` returns only the last value of each bucket) |
 | GET | `/ohlcv` | Candles of one instrument (`instrument_id`; `interval`, `provider`, `start`, `end`) |
 | GET | `/forex/rates` | Latest currency rates. Filters: `base`, `quote`, `provider`, `quote_kind` |
 | GET | `/bonds/yields` | Latest government bond yields. Filters: `country`, `provider` |
@@ -286,6 +322,24 @@ curl -H "Authorization: Bearer $TOKEN" "http://localhost:8000/api/v1/analytics/p
 ```
 
 In Swagger UI (`/docs`), signing in first is enough; **Authorize** takes a token instead.
+
+## Web Frontend
+
+Open <http://localhost:8080/app/> (in production `https://DOMAIN/app/`) and sign in with your platform account. It shows the same data as Grafana, read through the REST API:
+
+| Page | Shows |
+| --- | --- |
+| Overview | Key values, the largest moves, and whether data is arriving |
+| Markets | Stocks, ETFs, crypto, forex and commodities, each with changes from a day to a year |
+| Instrument | One instrument's prices, candles, moving averages and returns, per provider |
+| Rates | Yield curves against earlier ones, yield spreads, money-market rates and bond yields |
+| Economy | Economic indicators and their history |
+| Compare | Several instruments rebased to 100 |
+| Lists | Watchlists and groups |
+| Portfolio | Value, cost, profit and holdings |
+| System | Providers, jobs, runs and data-quality issues; "Run now" asks for `ADMIN_API_KEY` |
+
+System metrics, firing alerts and custom queries are in Grafana only. The licensing note under [Grafana](#grafana) applies here too. Charts are drawn with TradingView's Lightweight Charts, whose logo on each chart is part of its licence terms.
 
 ## Grafana
 
@@ -345,6 +399,7 @@ Application configuration is provided through environment variables, read from `
 | `BIND_ADDRESS` | `127.0.0.1` | Host address the published ports bind to |
 | `BACKEND_PORT` | `8000` | Host port for the FastAPI backend |
 | `GRAFANA_PORT` | `3000` | Host port for Grafana |
+| `FRONTEND_PORT` | `8080` | Host port for the web frontend |
 | `POSTGRES_PORT` | `5432` | Host port for PostgreSQL |
 | `POSTGRES_DB` | `marketdata` | Database name |
 | `POSTGRES_USER` | `marketdata` | Database user |
@@ -423,7 +478,7 @@ docker compose run --rm migrate python -m app.cli user add bob             # a v
 docker compose run --rm migrate python -m app.cli token create bob script --days 90
 ```
 
-- **Browsers** sign in at `/auth/login` and out at `/auth/logout`. A session lasts `SESSION_HOURS` (12).
+- **Browsers** sign in at `/auth/login` and out at `/auth/logout`; the web frontend uses the same session. A session lasts `SESSION_HOURS` (12).
 - **Scripts** send a personal API token: `Authorization: Bearer <token>`. It is printed once and stored only as a hash.
 - **Roles:** `viewer` and `admin` both read everything; `admin` also administers Grafana.
 - **Lockout:** 5 failed logins in a row lock an account for 15 minutes. `user password NAME` sets a new password and unlocks it.

@@ -8,7 +8,7 @@ they show to find out whether another page exists.
 import uuid
 from collections import defaultdict
 from collections.abc import Collection
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 import sqlalchemy as sa
@@ -234,25 +234,37 @@ class SqlReadRepository:
         start: datetime,
         end: datetime,
         provider: str | None,
+        bucket: timedelta | None = None,
         limit: int,
         offset: int,
     ) -> list[Row]:
+        """One series' observations in a range, oldest first.
+
+        With `bucket`, only the last observation of each provider in each time
+        bucket (aligned to UTC): stored rows, never averages.
+        """
+        wanted = sa.select(_observation).where(
+            _observation.c.instrument_id == instrument_id,
+            _observation.c.observation_type == observation_type,
+            _observation.c.observed_at >= start,
+            _observation.c.observed_at < end,
+        )
+        if bucket is not None:
+            slot = sa.func.time_bucket(sa.literal(bucket, sa.Interval), _observation.c.observed_at)
+            wanted = wanted.ext(distinct_on(_observation.c.provider_id, slot)).order_by(
+                _observation.c.provider_id, slot, _observation.c.observed_at.desc()
+            )
+        observed = wanted.subquery("observed")
         statement = (
             sa.select(
-                _observation,
+                observed,
                 _instrument.c.symbol,
                 _instrument.c.asset_type,
                 _provider.c.name.label("provider"),
             )
-            .join(_instrument, _instrument.c.id == _observation.c.instrument_id)
-            .join(_provider, _provider.c.id == _observation.c.provider_id)
-            .where(
-                _observation.c.instrument_id == instrument_id,
-                _observation.c.observation_type == observation_type,
-                _observation.c.observed_at >= start,
-                _observation.c.observed_at < end,
-            )
-            .order_by(_observation.c.observed_at, _provider.c.name)
+            .join(_instrument, _instrument.c.id == observed.c.instrument_id)
+            .join(_provider, _provider.c.id == observed.c.provider_id)
+            .order_by(observed.c.observed_at, _provider.c.name)
             .limit(limit)
             .offset(offset)
         )

@@ -8,6 +8,7 @@
 #   https://DOMAIN/auth/login   the login page (PRD FR-017)
 #   https://DOMAIN/grafana/     Grafana (/ redirects there); the proxy asks the backend
 #                               who is signed in and passes the user on to Grafana
+#   https://DOMAIN/app/         the web frontend (PRD FR-018)
 #   https://DOMAIN/api/v1/...   the REST API, and /docs its documentation, for signed-in
 #                               users and API tokens
 #
@@ -33,6 +34,8 @@ services:
       backend:
         condition: service_healthy
       grafana:
+        condition: service_healthy
+      frontend:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:2019/config/ || exit 1"]

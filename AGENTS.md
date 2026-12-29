@@ -4,7 +4,7 @@
 
 Build a modular financial market data aggregation and visualization platform.
 
-The application collects financial data from multiple external providers, normalizes it into a common internal format, stores historical data, and exposes it through Grafana and REST APIs.
+The application collects financial data from multiple external providers, normalizes it into a common internal format, stores historical data, and exposes it through Grafana, a web frontend and REST APIs.
 
 ### Supported Asset Classes
 
@@ -55,6 +55,7 @@ Use the following technologies unless a requirement explicitly justifies a chang
 | Testing | pytest |
 | Linting and formatting | Ruff |
 | Visualization | Grafana |
+| Web frontend | TypeScript, React, HeroUI v3, Tailwind CSS 4, Vite; Biome and Vitest |
 | Deployment | Docker Compose |
 | Logging | Python `logging` with a JSON formatter |
 
@@ -216,6 +217,13 @@ Unit tests need neither network nor database. Database tests are marked `integra
 - Do not make Grafana responsible for collecting and storing the primary financial dataset.
 - Dashboards should be version-controlled and provisioned automatically.
 - Use reusable SQL queries and meaningful dashboard names.
+
+### Web Frontend
+
+- The web frontend in `frontend/` (PRD FR-018) is a second interface, not a replacement for Grafana.
+- It reads only the REST API. If it needs a value the API does not return, add it to the API; do not calculate it in the browser.
+- Read `.claude/skills/frontend-design/SKILL.md` before changing its interface.
+- It never stores or embeds a credential.
 
 ## 10. Docker
 

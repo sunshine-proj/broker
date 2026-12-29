@@ -173,6 +173,7 @@ def test_every_service_has_limits_logging_and_a_restart_policy() -> None:
         "db",
         "migrate",
         "backend",
+        "frontend",
         "grafana",
         "prometheus",
         "alertmanager",
@@ -209,6 +210,18 @@ def test_production_grafana_trusts_only_the_proxy() -> None:
     assert "uri /auth/verify" in caddyfile
     assert "reverse_proxy grafana-auth:3000" in caddyfile
     assert "basic_auth" not in caddyfile
+
+
+def test_the_web_frontend_holds_no_secrets_and_cannot_be_reached_past_the_proxy() -> None:
+    """The app reads the API with the user's own session (PRD FR-018)."""
+    frontend = services("docker-compose.yml")["frontend"]
+    caddyfile = (REPOSITORY / "proxy" / "Caddyfile").read_text()
+
+    assert "environment:" not in frontend
+    assert "*hardened" in frontend
+    assert "read_only: true" in frontend
+    assert "frontend" not in services("docker-compose.prod.yml")
+    assert "reverse_proxy frontend:8080" in caddyfile
 
 
 def test_backup_and_restore_scripts_exist_and_are_executable() -> None:

@@ -136,8 +136,16 @@ async def price_history(
     provider: ProviderFilter = None,
     start: datetime | None = START,
     end: datetime | None = END,
+    bucket: Annotated[
+        read_api.HistoryBucket | None,
+        Query(description="Return only the last value of each provider in each period"),
+    ] = None,
 ) -> Page[ObservationOut]:
-    """Values of one instrument, oldest first. Default range: the last 30 days."""
+    """Values of one instrument, oldest first. Default range: the last 30 days.
+
+    `bucket` thins out a long range of frequent values for a chart: each item
+    is still a stored value with its own timestamp, not an average.
+    """
     window = time_range(start, end, default_days=30)
     return await read_api.price_history(
         repo,
@@ -146,6 +154,7 @@ async def price_history(
         provider=provider,
         start=window.start,
         end=window.end,
+        bucket=bucket,
         limit=page.limit,
         offset=page.offset,
     )

@@ -181,6 +181,36 @@ async def test_price_history_pages(client: TestClient, ids: Ids) -> None:
     assert ([i["value"] for i in rest["items"]], rest["has_more"]) == (["352.25"], False)
 
 
+async def test_price_history_buckets_keep_each_periods_last_stored_value(
+    client: TestClient, ids: Ids
+) -> None:
+    window = {"instrument_id": str(ids.aapl), "start": "2026-11-13", "end": "2026-11-14"}
+
+    hourly = get(client, "/prices/history", bucket="1h", **window)["items"]
+    daily = get(client, "/prices/history", bucket="1day", **window)["items"]
+
+    # Hourly values: one a bucket already, so nothing is dropped.
+    assert [i["value"] for i in hourly] == ["350.25", "351.25", "352.25"]
+    # The day's last value, with its own timestamp, not an average.
+    assert [(i["observed_at"], i["value"]) for i in daily] == [("2026-11-13T02:00:00Z", "352.25")]
+
+
+async def test_price_history_buckets_keep_providers_apart(client: TestClient, ids: Ids) -> None:
+    window = {"instrument_id": str(ids.eurusd), "start": "2026-11-01", "end": "2026-11-15"}
+
+    everything = get(client, "/prices/history", **window)["items"]
+    bucketed = get(client, "/prices/history", bucket="1day", **window)["items"]
+
+    assert {i["provider"] for i in bucketed} == {i["provider"] for i in everything}
+    assert all(item in everything for item in bucketed)
+
+
+async def test_unknown_bucket_is_rejected(client: TestClient, ids: Ids) -> None:
+    body = error(client, "/prices/history", 422, instrument_id=str(ids.aapl), bucket="7min")
+
+    assert body["code"] == "validation_error"
+
+
 async def test_invalid_time_range_is_rejected(client: TestClient, ids: Ids) -> None:
     body = error(
         client,

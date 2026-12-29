@@ -423,7 +423,7 @@ Delivered beyond the list: a US Treasury adapter (the primary source of the yiel
 - [x] Implement yield spread calculations.
 - [x] Implement yield curve visualization.
 - [x] Implement portfolio tracking.
-- [ ] Implement optional custom frontend. Not required: Grafana is the interface (PRD section 10, decided 2026-11-17).
+- [x] Implement optional custom frontend. Moved to Phases 13 and 14 (PRD FR-018, decided 2026-12-29).
 - [x] Implement user authentication if required. Accounts, sessions, API tokens and one login for the API and Grafana (PRD FR-017, 2026-11-17).
 - [ ] Implement instrument management write endpoints once authentication exists. Not required: instruments are managed in the seed file (PRD FR-004, section 10).
 
@@ -433,6 +433,51 @@ Delivered beyond the list: a US Treasury adapter (the primary source of the yiel
 - Watchlists work.
 - Custom instrument groups work.
 - Additional features do not compromise core collection reliability.
+
+## Phase 13 — API for the Web Frontend
+
+**Goal:** Give the REST API what a browser application needs.
+
+### Tasks
+
+- [x] Specify the web frontend (PRD FR-018).
+- [x] Make the yield spread queries fast enough for a page (migration `0011`).
+- [x] Add `bucket` to `/prices/history`, so a long range fits one page (PRD FR-006).
+- [x] Let signing out return to the page's own application.
+- [x] Give the login page the dark theme.
+- [x] Export the OpenAPI schema for generated client types, with a test that it is current.
+
+### Acceptance Criteria
+
+- Spread endpoints answer in under a second.
+- Bucketed history returns stored values only, unchanged.
+- Existing API behavior is unchanged when the new parameters are absent.
+- The frontend's API types cannot drift from the API unnoticed.
+
+## Phase 14 — Web Frontend
+
+**Goal:** A second interface beside Grafana, built with HeroUI, in a dark theme (PRD FR-018).
+
+### Tasks
+
+- [x] Set up the project: React, TypeScript, HeroUI, tests, linting, pinned versions.
+- [x] Write the design rules (`.claude/skills/frontend-design/SKILL.md`).
+- [x] Implement sign-in, sign-out, navigation and instrument search.
+- [x] Implement the overview, markets and instrument pages.
+- [x] Implement the rates, economy and comparison pages.
+- [x] Implement the lists and portfolio pages.
+- [x] Implement the system page with the manual job trigger.
+- [x] Show provider attribution on every page.
+- [x] Serve it from its own container, in development and behind the production proxy.
+- [x] Add it to continuous integration and to the deployment smoke test.
+- [x] Document it.
+
+### Acceptance Criteria
+
+- Every page works with real data, at desktop and phone width.
+- The frontend holds no secrets and reads only the REST API.
+- Grafana and its dashboards are unchanged.
+- The production smoke test passes.
 
 ## Release Milestones
 
@@ -450,7 +495,7 @@ Delivered beyond the list: a US Treasury adapter (the primary source of the yiel
 
 ### Future Development
 
-Phase 12 and subsequent enhancements.
+Phase 12 (advanced features), Phases 13 and 14 (web frontend) and subsequent enhancements.
 
 ## Agent Execution Rules
 

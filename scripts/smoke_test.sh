@@ -6,7 +6,7 @@
 # USER is an existing account (python -m app.cli user add). Checks HTTPS and its
 # headers; that the API, its documentation and Grafana need a signed-in user and
 # send browsers to the login page; that a session opens all three and passes the
-# user on to Grafana; that a forged user header is ignored; that metrics and
+# user on to Grafana; that the web frontend is served; that a forged user header is ignored; that metrics and
 # unknown paths are not served; and that manual job triggers still need the
 # administrator key. With a localhost URL, certificates from Caddy's own
 # authority are accepted.
@@ -43,6 +43,10 @@ check "a forged user header is ignored" "303 */auth/login*" \
         "$base/grafana/")"
 check "Grafana's API needs a user" "401" "$(status "$base/grafana/api/user")"
 check "login page" "200" "$(status "$base/auth/login")"
+check "web frontend without a slash" "308 */app/" "$(where "$base/app")"
+check "web frontend" "200" "$(status "$base/app/")"
+check "web frontend pages open directly" "200" "$(status "$base/app/rates")"
+check "missing frontend files are not served as pages" "404" "$(status "$base/app/assets/missing.js")"
 check "health is public" "200" "$(status "$base/api/v1/health")"
 check "API needs a user" "401" "$(status "$base/api/v1/instruments?limit=1")"
 check "API documentation needs a user" "303 */auth/login?next=/docs" "$(where "$base/docs")"
@@ -76,6 +80,10 @@ headers="$(curl "${curl_opts[@]}" -o /dev/null -D - "$base/auth/login" | tr -d '
 check "HSTS" "*max-age=31536000*" "$(grep -i '^strict-transport-security:' <<< "$headers")"
 check "no MIME sniffing" "*nosniff*" "$(grep -i '^x-content-type-options:' <<< "$headers")"
 check "server not named" "" "$(grep -i '^server:' <<< "$headers")"
+
+app_headers="$(curl "${curl_opts[@]}" -o /dev/null -D - "$base/app/" | tr -d '\r')"
+check "web frontend content policy" "*default-src 'self'*" \
+    "$(grep -i '^content-security-policy:' <<< "$app_headers")"
 
 http_base="${base/https:/http:}"
 if [[ "$http_base" =~ ^(http://[^/:]+):([0-9]+)$ && -n "${HTTP_PORT:-}" ]]; then

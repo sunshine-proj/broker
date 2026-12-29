@@ -10,7 +10,7 @@ Financial Market Data Platform
 
 Create a centralized platform for collecting, normalizing, storing, and visualizing financial market data from multiple external sources.
 
-The platform should provide a unified view of global financial markets through Grafana dashboards and REST APIs.
+The platform should provide a unified view of global financial markets through Grafana dashboards, a web frontend and REST APIs.
 
 The system should be modular, extensible, and suitable for continuous operation.
 
@@ -21,7 +21,7 @@ The system should be modular, extensible, and suitable for continuous operation.
 - Store current and historical observations.
 - Normalize data into a common format.
 - Provide reliable data collection and monitoring.
-- Visualize financial information through Grafana.
+- Visualize financial information through Grafana and a web frontend.
 - Allow new providers and instruments to be added easily.
 
 ## 2. Target Users
@@ -292,6 +292,8 @@ Analytics, lists and portfolios (FR-014 to FR-016, Phase 12):
 - `GET /groups`, `GET /groups/{name}`
 - `GET /portfolios`, `GET /portfolios/{name}`, `GET /portfolios/{name}/history`
 
+`/prices/history` accepts `bucket` (`5min`, `15min`, `30min`, `1h`, `4h`, `1day`) and then returns only the last stored value of each provider in each UTC bucket, unchanged and with its own timestamp, so that a chart of a long range fits one page. A bucket without a value is absent; nothing is averaged or filled.
+
 `/indicators/{code}/observations` returns an indicator's history, current values or every revision. `/collectors/executions` returns the run history, newest first.
 
 Every endpoint except `GET /health` requires an authenticated user (FR-017), as does the API documentation (`/docs`, `/openapi.json`). Endpoints to sign in and out, and `GET /auth/me`, are described in FR-017.
@@ -466,12 +468,24 @@ Only authenticated users can use the platform: the REST API, its documentation a
 
 - **Accounts** are kept in the database and created by an administrator with the command line (`python -m app.cli user ...`). There is no self sign-up. Each has a unique user name, a password, a role (`viewer` or `admin`) and an enabled flag. Disabling an account ends its sessions and tokens at once.
 - **Passwords** are at least 12 characters, stored as scrypt hashes with a random salt, never in plain text and never logged.
-- **Signing in:** a login page at `/auth/login`. A successful login starts a session: a random token in an HTTP-only, `SameSite=Lax` cookie (also `Secure` behind HTTPS; forms reject posts from other sites), stored only as a hash, valid for `SESSION_HOURS` (12 by default). `/auth/logout` ends it. After `LOGIN_MAX_FAILURES` (5) consecutive failed logins an account is locked for `LOGIN_LOCKOUT_MINUTES` (15); the answer does not say whether the user name exists.
+- **Signing in:** a login page at `/auth/login`. A successful login starts a session: a random token in an HTTP-only, `SameSite=Lax` cookie (also `Secure` behind HTTPS; forms reject posts from other sites), stored only as a hash, valid for `SESSION_HOURS` (12 by default). `/auth/logout` ends it and shows the login page; the form field `next` names the local path to open after the next sign-in. After `LOGIN_MAX_FAILURES` (5) consecutive failed logins an account is locked for `LOGIN_LOCKOUT_MINUTES` (15); the answer does not say whether the user name exists.
 - **Scripts** use personal API tokens, sent as `Authorization: Bearer <token>`. An administrator issues them with the command line; each belongs to an account, has a name and an optional expiry, is shown once and stored only as a hash, and can be revoked.
-- **Unauthenticated requests:** the API answers 401 with the standard error shape (`authentication_required`); pages (the documentation, Grafana) redirect to the login page and back afterwards.
+- **Unauthenticated requests:** the API answers 401 with the standard error shape (`authentication_required`); pages (the documentation, Grafana) redirect to the login page and back afterwards. The web frontend's files hold no data and are served to anyone; the app sends the browser to the login page when the API answers 401 (FR-018).
 - **Not authenticated:** `GET /api/v1/health` (container health checks) and `/metrics` (scraped by Prometheus on the internal network; never published in production).
 - **Grafana** uses the same accounts in production: the reverse proxy asks the backend (`/auth/verify`) about every Grafana request and passes the user name and role on; Grafana accepts these headers only from the proxy's address. An `admin` is a Grafana administrator of the organisation, a `viewer` a viewer. Grafana's own login form is disabled. In development, where there is no proxy, Grafana keeps its own administrator login, on the loopback interface only.
 - **Roles:** both roles can read everything. `admin` is needed for Grafana administration; the manual collection trigger needs `ADMIN_API_KEY` as before (FR-006).
+
+### FR-018: Web Frontend
+
+A second interface beside Grafana, for reading the collected data without building dashboards. Added 2026-12-29 (Phases 13 and 14), replacing the decision of 2026-11-17 that no custom frontend is needed. Grafana stays, unchanged, and remains the place for system metrics, alerts and custom queries.
+
+- **Technology:** a single-page application in TypeScript with React and the HeroUI component library, dark theme only, built to static files and served under `/app/` by its own container.
+- **Data** comes only from the REST API, with the user's own session. The frontend has no database access, no key and no secret, and calls no other site.
+- **Pages:** overview; markets by asset class; one instrument (price, candles, moving averages, returns, providers); rates (yield curves, spreads, yields and money-market rates); economic indicators with their history; comparison of instruments rebased to 100; watchlists and groups; portfolio; system (providers, jobs, runs, data quality), with the manual job trigger, for which the administrator key is typed in each time and never stored.
+- **Read-only** apart from that trigger and signing out.
+- **Data rules:** those of Grafana's dashboards. Providers are shown separately, values are labelled real-time, delayed, end-of-day or reference, times are UTC, missing values are shown as missing, and every page shows the attribution its providers' licences require.
+- **Calculations** (returns, averages, spreads, conversions) are the API's. The frontend formats values and does not recompute them.
+- **Usable** on a phone and by keyboard; every chart over time has a table view.
 
 ## 6. Non-Functional Requirements
 
@@ -518,7 +532,7 @@ How the deployment meets these (Phase 11; operated as in docs/deployment.md):
 - **Secrets** are environment variables from a `.env` file that is never committed, readable by its owner only. The repository ships no passwords; `scripts/generate_env.py` creates random ones and `scripts/check_env.py` refuses a production `.env` with empty, short, reused or placeholder secrets.
 - **Database roles:** the running backend connects as its own role, which can read, insert and update but not delete, truncate or change the schema. Grafana's role can only read. Migrations, the seed file, backups and the command line use the owner. The restricted roles are recreated with exactly these privileges on every start.
 - **Network:** the database and Prometheus are on a network with no route outside. In production, the only published ports are the reverse proxy's 80 and 443, with HTTPS from Let's Encrypt and HSTS.
-- **Exposure:** the REST API, its documentation and Grafana need a signed-in user (FR-017): the providers' licences do not allow redistributing their data, so the platform is for the people given accounts. Grafana has sign-up, anonymous access and public or external sharing disabled. `/metrics`, Prometheus and Alertmanager are not published.
+- **Exposure:** the REST API, its documentation and Grafana need a signed-in user (FR-017), and the web frontend shows nothing without one: the providers' licences do not allow redistributing their data, so the platform is for the people given accounts. Grafana has sign-up, anonymous access and public or external sharing disabled. `/metrics`, Prometheus and Alertmanager are not published.
 - **Containers** have memory and CPU limits, rotated logs, `no-new-privileges`, and, where the image allows, no capabilities and a read-only root filesystem.
 
 ### Backups
@@ -824,9 +838,7 @@ These are application targets, not guarantees of provider availability. Provider
 
 ## 9. User Interface
 
-Grafana is the primary visualization interface.
-
-The first version does not require a custom frontend.
+There are two interfaces over the same data: Grafana (FR-008) and the web frontend (FR-018). The first release had only Grafana.
 
 Grafana should provide:
 
@@ -851,7 +863,7 @@ Grafana should provide:
 - Individual bond data
 - Licensed benchmarks and surveys (EURIBOR, PMI)
 - API write endpoints for instrument management, watchlists or holdings (decided not required, 2026-11-17: watchlists and groups come from the seed file, holdings from a private file). User authentication is in scope (FR-017).
-- A custom web frontend (decided not required, 2026-11-17: Grafana is the interface)
+- A custom web frontend. Added after the initial release (FR-018, 2026-12-29).
 
 ## 11. Success Criteria
 

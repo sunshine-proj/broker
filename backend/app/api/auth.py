@@ -135,11 +135,9 @@ _PAGE = """<!doctype html>
 <meta name="robots" content="noindex">
 <title>{title} · Market Data</title>
 <style>
-  :root {{ color-scheme: light dark; --fg: #1d2330; --bg: #f4f5f7; --card: #fff;
-          --muted: #5c6370; --accent: #2f5bd3; --error: #b3261e; --line: #d5d8de; }}
-  @media (prefers-color-scheme: dark) {{
-    :root {{ --fg: #e6e8ec; --bg: #111318; --card: #1b1e25; --muted: #9aa1ad;
-            --accent: #7aa2ff; --error: #ff8a80; --line: #333844; }} }}
+  /* Dark, like the web frontend and Grafana it leads to. */
+  :root {{ color-scheme: dark; --fg: #ececee; --bg: #0b0c0f; --card: #16181d;
+          --muted: #9a9ea8; --accent: #2f6fdb; --error: #ff8a80; --line: #2a2d35; }}
   body {{ margin: 0; min-height: 100vh; display: grid; place-items: center;
          font: 16px/1.5 system-ui, sans-serif; color: var(--fg); background: var(--bg); }}
   main {{ width: min(360px, calc(100vw - 32px)); background: var(--card); padding: 32px;
@@ -259,7 +257,10 @@ async def logout(
     if cookie := request.cookies.get(COOKIE):
         await auth_service(request, session).end_session(cookie)
         await session.commit()
-    response = login_redirect(_settings(request).home_path)
+    # Where signing in again leads: the page the form names, such as the web frontend.
+    form = parse_qs((await request.body())[:MAX_FORM_BYTES].decode(errors="replace"))
+    home = _settings(request).home_path
+    response = login_redirect(safe_next(form.get("next", [None])[0], home))
     response.delete_cookie(
         COOKIE,
         path="/",
